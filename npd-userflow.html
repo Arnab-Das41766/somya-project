@@ -1,0 +1,1568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NPD Inventor — User Flow & System Design</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@300;400;500&family=Fraunces:ital,wght@0,300;0,400;0,700;1,300;1,400&display=swap');
+
+  :root {
+    --ink: #0a0a0f;
+    --paper: #f5f0e8;
+    --amber: #e8a020;
+    --amber-pale: #fdf3dc;
+    --teal: #0e7c6e;
+    --teal-pale: #d4f0eb;
+    --rust: #c94a2a;
+    --rust-pale: #fce8e2;
+    --indigo: #2e3a8c;
+    --indigo-pale: #e4e8f8;
+    --green: #2a7a3b;
+    --border: rgba(10,10,15,0.12);
+    --shadow: 0 2px 20px rgba(10,10,15,0.08);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* GRAIN OVERLAY */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.6;
+  }
+
+  /* HEADER */
+  header {
+    padding: 48px 60px 0;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    border-bottom: 1.5px solid var(--border);
+    padding-bottom: 32px;
+  }
+
+  .logo-block h1 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink);
+    opacity: 0.5;
+  }
+
+  .logo-block h2 {
+    font-family: 'Fraunces', serif;
+    font-weight: 700;
+    font-size: 38px;
+    line-height: 1.1;
+    color: var(--ink);
+    margin-top: 6px;
+  }
+
+  .logo-block h2 em {
+    font-style: italic;
+    color: var(--amber);
+  }
+
+  .header-meta {
+    text-align: right;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    opacity: 0.5;
+    line-height: 1.8;
+    margin-top: 4px;
+  }
+
+  /* TABS */
+  .tabs {
+    display: flex;
+    gap: 0;
+    padding: 0 60px;
+    border-bottom: 1.5px solid var(--border);
+    margin-top: 0;
+  }
+
+  .tab {
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 18px 24px;
+    cursor: pointer;
+    border-bottom: 2.5px solid transparent;
+    transition: all 0.2s;
+    color: var(--ink);
+    opacity: 0.4;
+    margin-bottom: -1.5px;
+  }
+
+  .tab.active {
+    opacity: 1;
+    border-bottom-color: var(--amber);
+  }
+
+  .tab:hover:not(.active) { opacity: 0.7; }
+
+  /* PANELS */
+  .panel { display: none; padding: 0 60px 80px; }
+  .panel.active { display: block; }
+
+  /* ===================== PANEL 1: USER JOURNEY ===================== */
+
+  .journey-intro {
+    padding: 48px 0 40px;
+    max-width: 640px;
+  }
+
+  .journey-intro p {
+    font-family: 'Fraunces', serif;
+    font-size: 22px;
+    font-weight: 300;
+    line-height: 1.6;
+    color: var(--ink);
+  }
+
+  .journey-intro p em {
+    font-style: italic;
+    color: var(--teal);
+  }
+
+  /* JOURNEY STEPS */
+  .journey {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0;
+    position: relative;
+  }
+
+  .journey-step {
+    display: grid;
+    grid-template-columns: 80px 3px 1fr;
+    gap: 0 32px;
+    align-items: stretch;
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.5s, transform 0.5s;
+  }
+
+  .journey-step.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .step-num {
+    font-family: 'Fraunces', serif;
+    font-size: 56px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1;
+    padding-top: 32px;
+    text-align: right;
+    color: var(--ink);
+    opacity: 0.12;
+  }
+
+  .step-line {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .step-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2.5px solid var(--ink);
+    background: var(--paper);
+    margin-top: 38px;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 2;
+    transition: all 0.3s;
+  }
+
+  .journey-step:hover .step-dot {
+    background: var(--amber);
+    border-color: var(--amber);
+    transform: scale(1.3);
+  }
+
+  .step-connector {
+    flex: 1;
+    width: 1.5px;
+    background: var(--border);
+    margin-top: 4px;
+  }
+
+  .journey-step:last-child .step-connector { display: none; }
+
+  .step-content {
+    padding: 28px 0 44px;
+    border-bottom: 1px dashed var(--border);
+  }
+
+  .journey-step:last-child .step-content { border-bottom: none; }
+
+  .step-tag {
+    display: inline-block;
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: 2px;
+    margin-bottom: 12px;
+  }
+
+  .tag-entry { background: var(--indigo-pale); color: var(--indigo); }
+  .tag-input { background: var(--amber-pale); color: #8a5a00; }
+  .tag-process { background: var(--teal-pale); color: var(--teal); }
+  .tag-output { background: var(--rust-pale); color: var(--rust); }
+  .tag-action { background: #e8f4e8; color: var(--green); }
+
+  .step-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 20px;
+    margin-bottom: 10px;
+    color: var(--ink);
+  }
+
+  .step-desc {
+    font-size: 13px;
+    line-height: 1.7;
+    opacity: 0.65;
+    max-width: 560px;
+    margin-bottom: 20px;
+  }
+
+  /* SCREEN MOCKUP */
+  .screen-mock {
+    background: var(--ink);
+    border-radius: 10px;
+    padding: 20px 24px;
+    max-width: 580px;
+    font-size: 12px;
+    line-height: 1.6;
+    margin-top: 8px;
+  }
+
+  .screen-mock .bar {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+
+  .screen-mock .bar span {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+
+  .dot-r { background: #ff5f57; }
+  .dot-y { background: #febc2e; }
+  .dot-g { background: #28c840; }
+
+  .mock-ui {
+    color: rgba(255,255,255,0.85);
+    font-family: 'DM Mono', monospace;
+  }
+
+  .mock-label {
+    color: rgba(255,255,255,0.35);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .mock-input {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 6px;
+    padding: 10px 14px;
+    color: rgba(255,255,255,0.9);
+    font-size: 13px;
+    margin-bottom: 10px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .mock-chips {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+
+  .mock-chip {
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .chip-selected { background: var(--amber); color: var(--ink); }
+  .chip-unsel { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.5); }
+
+  .mock-btn {
+    background: var(--amber);
+    color: var(--ink);
+    border: none;
+    border-radius: 6px;
+    padding: 12px 24px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    width: 100%;
+  }
+
+  .mock-progress {
+    margin-top: 16px;
+  }
+
+  .mock-progress-step {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 0;
+    font-size: 11px;
+    opacity: 0.7;
+  }
+
+  .p-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .p-done { background: #28c840; }
+  .p-active { background: var(--amber); animation: pulse 1s infinite; }
+  .p-wait { background: rgba(255,255,255,0.2); }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* CONCEPT CARDS MOCK */
+  .mock-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  .mock-card {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px;
+    padding: 14px;
+  }
+
+  .mock-card .score {
+    font-family: 'Fraunces', serif;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--amber);
+    line-height: 1;
+  }
+
+  .mock-card .card-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 12px;
+    color: white;
+    margin: 6px 0 4px;
+  }
+
+  .mock-card .card-sub {
+    font-size: 10px;
+    opacity: 0.45;
+    line-height: 1.5;
+  }
+
+  .mock-card .card-tag {
+    display: inline-block;
+    font-size: 9px;
+    padding: 2px 7px;
+    border-radius: 3px;
+    margin-top: 8px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+  }
+
+  /* ===================== PANEL 2: SYSTEM ARCHITECTURE ===================== */
+
+  .arch-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 24px;
+    padding: 48px 0;
+  }
+
+  .arch-col {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .arch-col-header {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 12px 0;
+    border-top: 2.5px solid var(--ink);
+    opacity: 0.4;
+  }
+
+  .arch-block {
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    background: white;
+    transition: all 0.25s;
+    cursor: default;
+  }
+
+  .arch-block:hover {
+    border-color: var(--amber);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow);
+  }
+
+  .arch-block-icon {
+    font-size: 22px;
+    margin-bottom: 10px;
+  }
+
+  .arch-block-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    margin-bottom: 6px;
+    color: var(--ink);
+  }
+
+  .arch-block-desc {
+    font-size: 11px;
+    line-height: 1.65;
+    opacity: 0.55;
+  }
+
+  .arch-block-tech {
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .tech-pill {
+    font-size: 9px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 3px;
+    letter-spacing: 0.06em;
+    background: var(--amber-pale);
+    color: #8a5a00;
+  }
+
+  .tech-pill.blue { background: var(--indigo-pale); color: var(--indigo); }
+  .tech-pill.green { background: var(--teal-pale); color: var(--teal); }
+  .tech-pill.red { background: var(--rust-pale); color: var(--rust); }
+
+  /* FLOW ARROWS */
+  .arch-flow {
+    padding: 0 0 48px;
+    position: relative;
+  }
+
+  .flow-row {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin-bottom: 0;
+  }
+
+  .flow-node {
+    flex: 1;
+    background: white;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    text-align: center;
+    transition: all 0.25s;
+  }
+
+  .flow-node:hover { border-color: var(--amber); }
+
+  .flow-node-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 12px;
+    margin-bottom: 4px;
+  }
+
+  .flow-node-sub {
+    font-size: 10px;
+    opacity: 0.5;
+    line-height: 1.4;
+  }
+
+  .flow-arrow {
+    flex-shrink: 0;
+    width: 40px;
+    text-align: center;
+    font-size: 18px;
+    opacity: 0.35;
+  }
+
+  /* ===================== PANEL 3: CONCEPT OUTPUT ===================== */
+
+  .concept-demo {
+    padding: 48px 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+
+  .concept-card-full {
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    background: white;
+    transition: all 0.3s;
+    cursor: pointer;
+  }
+
+  .concept-card-full:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 40px rgba(10,10,15,0.12);
+  }
+
+  .concept-card-full.highlighted {
+    border-color: var(--amber);
+    box-shadow: 0 0 0 3px var(--amber-pale), 0 12px 40px rgba(232,160,32,0.2);
+  }
+
+  .card-header-stripe {
+    height: 4px;
+  }
+
+  .stripe-hair { background: linear-gradient(90deg, var(--teal), #2dd4bf); }
+  .stripe-skin { background: linear-gradient(90deg, var(--rust), #f97316); }
+  .stripe-wellness { background: linear-gradient(90deg, var(--indigo), #8b5cf6); }
+
+  .card-body {
+    padding: 24px;
+  }
+
+  .card-category {
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    opacity: 0.45;
+    margin-bottom: 8px;
+  }
+
+  .card-product-name {
+    font-family: 'Fraunces', serif;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.2;
+    margin-bottom: 6px;
+    color: var(--ink);
+  }
+
+  .card-product-name em {
+    font-style: italic;
+    color: var(--teal);
+  }
+
+  .card-tagline {
+    font-size: 12px;
+    opacity: 0.55;
+    margin-bottom: 20px;
+    line-height: 1.5;
+  }
+
+  .card-specs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .spec-block {}
+
+  .spec-label {
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    opacity: 0.4;
+    margin-bottom: 3px;
+  }
+
+  .spec-value {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--ink);
+  }
+
+  .card-ingredients {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 20px;
+  }
+
+  .ingredient-tag {
+    font-size: 10px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    background: var(--teal-pale);
+    color: var(--teal);
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+  }
+
+  .card-evidence {
+    background: #f8f8f5;
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 16px;
+  }
+
+  .evidence-label {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    opacity: 0.4;
+    margin-bottom: 8px;
+  }
+
+  .evidence-item {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 11px;
+    line-height: 1.5;
+    opacity: 0.7;
+  }
+
+  .evidence-icon { flex-shrink: 0; opacity: 0.5; }
+
+  .score-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .score-big {
+    font-family: 'Fraunces', serif;
+    font-size: 48px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--amber);
+  }
+
+  .score-breakdown { flex: 1; }
+
+  .score-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 5px;
+    font-size: 10px;
+    opacity: 0.6;
+  }
+
+  .score-bar-label { width: 80px; flex-shrink: 0; }
+
+  .score-bar-track {
+    flex: 1;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .score-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: var(--amber);
+    transition: width 1s ease;
+  }
+
+  .score-bar-num { width: 24px; text-align: right; }
+
+  /* ===================== PANEL 4: BUILD PLAN ===================== */
+
+  .build-timeline {
+    padding: 48px 0;
+  }
+
+  .phase {
+    display: grid;
+    grid-template-columns: 160px 1fr;
+    gap: 40px;
+    margin-bottom: 48px;
+    padding-bottom: 48px;
+    border-bottom: 1px dashed var(--border);
+  }
+
+  .phase:last-child { border-bottom: none; }
+
+  .phase-meta {}
+
+  .phase-num {
+    font-family: 'Fraunces', serif;
+    font-size: 64px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1;
+    color: var(--ink);
+    opacity: 0.1;
+    margin-bottom: 8px;
+  }
+
+  .phase-timeline {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    margin-bottom: 4px;
+  }
+
+  .phase-status {
+    display: inline-block;
+    font-size: 9px;
+    padding: 3px 8px;
+    border-radius: 3px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .status-now { background: #fef08a; color: #713f12; }
+  .status-soon { background: var(--teal-pale); color: var(--teal); }
+  .status-later { background: var(--indigo-pale); color: var(--indigo); }
+
+  .phase-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 24px;
+    margin-bottom: 12px;
+    color: var(--ink);
+  }
+
+  .phase-desc {
+    font-size: 13px;
+    line-height: 1.7;
+    opacity: 0.6;
+    margin-bottom: 20px;
+    max-width: 560px;
+  }
+
+  .phase-tasks {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .task {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .task-check {
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+    border: 1.5px solid var(--amber);
+    flex-shrink: 0;
+    margin-top: 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+  }
+
+  /* ===================== STICKY BOTTOM NAV ===================== */
+
+  .bottom-cta {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--ink);
+    padding: 16px 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 100;
+  }
+
+  .bottom-cta p {
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    color: rgba(255,255,255,0.5);
+  }
+
+  .bottom-cta p strong {
+    color: white;
+  }
+
+  .cta-btn {
+    background: var(--amber);
+    color: var(--ink);
+    border: none;
+    border-radius: 6px;
+    padding: 12px 28px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .cta-btn:hover { background: #f0b030; transform: scale(1.03); }
+
+  /* ANIMATION ENTRANCE */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .fade-up {
+    animation: fadeUp 0.6s ease forwards;
+  }
+
+  .delay-1 { animation-delay: 0.1s; opacity: 0; }
+  .delay-2 { animation-delay: 0.2s; opacity: 0; }
+  .delay-3 { animation-delay: 0.3s; opacity: 0; }
+  .delay-4 { animation-delay: 0.4s; opacity: 0; }
+
+  /* RESPONSIVE */
+  @media (max-width: 900px) {
+    header, .tabs, .panel { padding-left: 24px; padding-right: 24px; }
+    .arch-grid { grid-template-columns: 1fr; }
+    .concept-demo { grid-template-columns: 1fr; }
+    .phase { grid-template-columns: 1fr; gap: 16px; }
+    .phase-tasks { grid-template-columns: 1fr; }
+    .bottom-cta { padding: 16px 24px; }
+    .logo-block h2 { font-size: 28px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-block fade-up delay-1">
+    <h1>NPD Team AI</h1>
+    <h2>Product <em>Inventor</em></h2>
+  </div>
+  <div class="header-meta fade-up delay-2">
+    User Flow & System Design<br>
+    All Three Categories<br>
+    v1.0 — Feb 2026
+  </div>
+</header>
+
+<div class="tabs fade-up delay-3">
+  <div class="tab active" onclick="showPanel('journey')">01 — User Journey</div>
+  <div class="tab" onclick="showPanel('architecture')">02 — Architecture</div>
+  <div class="tab" onclick="showPanel('output')">03 — Output Format</div>
+  <div class="tab" onclick="showPanel('build')">04 — Build Plan</div>
+</div>
+
+<!-- =================== PANEL 1: JOURNEY =================== -->
+<div class="panel active" id="panel-journey">
+
+  <div class="journey-intro fade-up delay-4">
+    <p>A product manager opens the tool, picks a category, and walks out with <em>10 data-backed product concepts</em> in under 90 seconds. Here's exactly how.</p>
+  </div>
+
+  <div class="journey">
+
+    <!-- STEP 1 -->
+    <div class="journey-step" data-delay="0">
+      <div class="step-num">1</div>
+      <div class="step-line">
+        <div class="step-dot"></div>
+        <div class="step-connector"></div>
+      </div>
+      <div class="step-content">
+        <span class="step-tag tag-entry">Entry Point</span>
+        <div class="step-title">Land on the Dashboard</div>
+        <div class="step-desc">User opens the web app — no login required for the demo. They see the NPD Inventor homepage with a clean category selector and a brief explanation of what the tool does. First impression: this is built for product people, not data scientists.</div>
+        <div class="screen-mock">
+          <div class="bar"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div>
+          <div class="mock-ui">
+            <div class="mock-label">npdinventor.app</div>
+            <div style="font-family:'Fraunces',serif;font-size:20px;color:white;margin-bottom:4px;font-weight:700;">Find your next product.</div>
+            <div style="font-size:11px;opacity:0.4;margin-bottom:16px;">Powered by real reviews, Reddit, and Google Trends.</div>
+            <div class="mock-label">Select Category</div>
+            <div class="mock-chips">
+              <span class="mock-chip chip-selected">💇 Haircare</span>
+              <span class="mock-chip chip-unsel">✨ Skincare</span>
+              <span class="mock-chip chip-unsel">🌿 Supplements</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 2 -->
+    <div class="journey-step" data-delay="100">
+      <div class="step-num">2</div>
+      <div class="step-line">
+        <div class="step-dot"></div>
+        <div class="step-connector"></div>
+      </div>
+      <div class="step-content">
+        <span class="step-tag tag-input">User Input</span>
+        <div class="step-title">Configure the Brief</div>
+        <div class="step-desc">User selects one or more categories (Haircare, Skincare, Supplements), optionally narrows the target audience (e.g., "Indian women 25–35," "oily scalp"), and sets a price sensitivity toggle. Takes 30 seconds. Then hits Generate.</div>
+        <div class="screen-mock">
+          <div class="bar"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div>
+          <div class="mock-ui">
+            <div class="mock-label">Target Audience (optional)</div>
+            <div class="mock-input">Indian women, 22–35, humid climate</div>
+            <div class="mock-label">Price Range</div>
+            <div class="mock-chips">
+              <span class="mock-chip chip-unsel">Budget ₹0–299</span>
+              <span class="mock-chip chip-selected">Mid ₹300–800</span>
+              <span class="mock-chip chip-unsel">Premium ₹800+</span>
+            </div>
+            <button class="mock-btn">⚡ Generate 10 Product Concepts</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 3 -->
+    <div class="journey-step" data-delay="200">
+      <div class="step-num">3</div>
+      <div class="step-line">
+        <div class="step-dot"></div>
+        <div class="step-connector"></div>
+      </div>
+      <div class="step-content">
+        <span class="step-tag tag-process">Processing</span>
+        <div class="step-title">Watch the Machine Think</div>
+        <div class="step-desc">A live progress tracker shows exactly what's happening in real time — scraping reviews, mining Reddit, checking trends, extracting pain points, generating concepts. Transparent process builds trust. Takes 60–90 seconds total.</div>
+        <div class="screen-mock">
+          <div class="bar"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div>
+          <div class="mock-ui">
+            <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:13px;color:white;margin-bottom:14px;">Analysing consumer signals...</div>
+            <div class="mock-progress">
+              <div class="mock-progress-step"><div class="p-dot p-done"></div> Scraped 342 Amazon haircare reviews</div>
+              <div class="mock-progress-step"><div class="p-dot p-done"></div> Scraped 218 Nykaa reviews</div>
+              <div class="mock-progress-step"><div class="p-dot p-done"></div> Pulled 89 Reddit posts from r/IndianHairLossRecovery</div>
+              <div class="mock-progress-step"><div class="p-dot p-active"></div> Extracting pain points with AI...</div>
+              <div class="mock-progress-step"><div class="p-dot p-wait"></div> Running gap analysis</div>
+              <div class="mock-progress-step"><div class="p-dot p-wait"></div> Generating product concepts</div>
+              <div class="mock-progress-step"><div class="p-dot p-wait"></div> Scoring & ranking</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 4 -->
+    <div class="journey-step" data-delay="300">
+      <div class="step-num">4</div>
+      <div class="step-line">
+        <div class="step-dot"></div>
+        <div class="step-connector"></div>
+      </div>
+      <div class="step-content">
+        <span class="step-tag tag-output">Output</span>
+        <div class="step-title">Browse the Concept Cards</div>
+        <div class="step-desc">10 product concept cards appear, ranked by concept score. Each card shows the product name, format, price point, top ingredients, and a 1-line rationale. User scans all 10 in under 2 minutes to identify the most exciting 2–3.</div>
+        <div class="screen-mock">
+          <div class="bar"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div>
+          <div class="mock-ui">
+            <div style="font-size:10px;opacity:0.4;margin-bottom:12px;letter-spacing:0.1em;">10 CONCEPTS GENERATED — HAIRCARE</div>
+            <div class="mock-cards">
+              <div class="mock-card">
+                <div class="score">87</div>
+                <div class="card-name">ScalpSync Probiotic Serum</div>
+                <div class="card-sub">Scalp microbiome balancer · ₹499</div>
+                <div><span class="mock-chip chip-selected" style="font-size:9px;padding:2px 8px;margin-top:6px;display:inline-block;">Serum</span></div>
+              </div>
+              <div class="mock-card">
+                <div class="score">82</div>
+                <div class="card-name">Post-Wash Protein Mist</div>
+                <div class="card-sub">Leave-in frizz shield · ₹349</div>
+                <div><span class="mock-chip chip-selected" style="font-size:9px;padding:2px 8px;margin-top:6px;display:inline-block;">Spray</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 5 -->
+    <div class="journey-step" data-delay="400">
+      <div class="step-num">5</div>
+      <div class="step-line">
+        <div class="step-dot"></div>
+        <div class="step-connector"></div>
+      </div>
+      <div class="step-content">
+        <span class="step-tag tag-output">Deep Dive</span>
+        <div class="step-title">Open a Full Concept Brief</div>
+        <div class="step-desc">User clicks any card to expand a full product brief: the complete rationale, cited consumer verbatims from real reviews and Reddit, ingredient direction, competitive landscape, and the concept score breakdown. This is the document a product manager can act on immediately.</div>
+      </div>
+    </div>
+
+    <!-- STEP 6 -->
+    <div class="journey-step" data-delay="500">
+      <div class="step-num">6</div>
+      <div class="step-line">
+        <div class="step-dot"></div>
+        <div class="step-connector"></div>
+      </div>
+      <div class="step-content">
+        <span class="step-tag tag-action">Action</span>
+        <div class="step-title">Export & Share</div>
+        <div class="step-desc">User hits "Export PDF Brief" on 2–3 shortlisted concepts. Each export is a clean, one-page brief formatted for internal sharing — with the product name, full concept, all citations, and the score. Ready to drop into a strategy deck or share with the R&D team.</div>
+      </div>
+    </div>
+
+    <!-- STEP 7 -->
+    <div class="journey-step" data-delay="600">
+      <div class="step-num">7</div>
+      <div class="step-line">
+        <div class="step-dot"></div>
+      </div>
+      <div class="step-content">
+        <span class="step-tag tag-action">Iteration</span>
+        <div class="step-title">Regenerate & Refine</div>
+        <div class="step-desc">User adjusts the audience filter or switches to a different category and hits Generate again. Each session builds on the last — the system gets smarter about what this brand cares about over time (Phase 2 feature). The whole loop takes under 5 minutes.</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- =================== PANEL 2: ARCHITECTURE =================== -->
+<div class="panel" id="panel-architecture">
+
+  <div class="journey-intro">
+    <p>Three decoupled layers: <em>Data Ingestion</em>, <em>AI Intelligence Pipeline</em>, and <em>Presentation</em>. Each can be improved independently.</p>
+  </div>
+
+  <!-- DATA FLOW -->
+  <div style="margin: 40px 0 20px;">
+    <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:10px;letter-spacing:0.2em;text-transform:uppercase;opacity:0.4;border-top:2.5px solid var(--ink);padding-top:12px;margin-bottom:20px;">End-to-End Data Flow</div>
+    <div class="flow-row" style="flex-wrap:wrap;gap:8px;">
+      <div class="flow-node" style="background:var(--amber-pale);border-color:var(--amber);">
+        <div class="flow-node-title">User Input</div>
+        <div class="flow-node-sub">Category<br>Audience<br>Price Range</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node">
+        <div class="flow-node-title">Data Scraper</div>
+        <div class="flow-node-sub">Amazon · Flipkart<br>Nykaa · Reddit<br>Google Trends</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node">
+        <div class="flow-node-title">NLP Extractor</div>
+        <div class="flow-node-sub">Pain points<br>Desired benefits<br>Unmet needs</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node">
+        <div class="flow-node-title">Gap Analyser</div>
+        <div class="flow-node-sub">Demand vs.<br>Supply mapping</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node">
+        <div class="flow-node-title">Concept Gen</div>
+        <div class="flow-node-sub">10 product briefs<br>via Claude API</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node" style="background:var(--teal-pale);border-color:var(--teal);">
+        <div class="flow-node-title">Scored Output</div>
+        <div class="flow-node-sub">Cards + PDFs<br>With citations</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="arch-grid">
+
+    <!-- COL 1: DATA LAYER -->
+    <div class="arch-col">
+      <div class="arch-col-header">Layer 1 — Data Ingestion</div>
+
+      <div class="arch-block">
+        <div class="arch-block-icon">🛒</div>
+        <div class="arch-block-title">Review Scraper</div>
+        <div class="arch-block-desc">Crawls Amazon India, Flipkart, and Nykaa for the top 200–500 reviews per category. Extracts star rating, review text, date, and product name.</div>
+        <div class="arch-block-tech">
+          <span class="tech-pill">Apify Actors</span>
+          <span class="tech-pill">Playwright</span>
+          <span class="tech-pill">BeautifulSoup</span>
+        </div>
+      </div>
+
+      <div class="arch-block">
+        <div class="arch-block-icon">📣</div>
+        <div class="arch-block-title">Reddit Miner</div>
+        <div class="arch-block-desc">Queries r/IndianSkincareAddicts, r/IndianHairLossRecovery, r/Ayurveda for posts mentioning complaints, wishes, and product gaps. Top 100 posts + top comments.</div>
+        <div class="arch-block-tech">
+          <span class="tech-pill">PRAW API</span>
+          <span class="tech-pill">Python</span>
+        </div>
+      </div>
+
+      <div class="arch-block">
+        <div class="arch-block-icon">📈</div>
+        <div class="arch-block-title">Trends Fetcher</div>
+        <div class="arch-block-desc">Pulls 12-month search volume trends for relevant keywords in India. Identifies rising vs. declining interest signals.</div>
+        <div class="arch-block-tech">
+          <span class="tech-pill">pytrends</span>
+          <span class="tech-pill">Google Trends API</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- COL 2: INTELLIGENCE -->
+    <div class="arch-col">
+      <div class="arch-col-header">Layer 2 — AI Intelligence</div>
+
+      <div class="arch-block">
+        <div class="arch-block-icon">🧠</div>
+        <div class="arch-block-title">NLP Signal Extractor</div>
+        <div class="arch-block-desc">Sends batched review + Reddit text to Claude API. Outputs structured JSON: pain_points[], desired_benefits[], unmet_needs[], with source citations preserved.</div>
+        <div class="arch-block-tech">
+          <span class="tech-pill blue">Claude claude-sonnet-4-6</span>
+          <span class="tech-pill blue">Structured JSON output</span>
+        </div>
+      </div>
+
+      <div class="arch-block">
+        <div class="arch-block-icon">🔍</div>
+        <div class="arch-block-title">Gap Analyser</div>
+        <div class="arch-block-desc">Cross-references extracted needs against a known product landscape. Identifies where consumer demand exists but current products consistently under-deliver.</div>
+        <div class="arch-block-tech">
+          <span class="tech-pill blue">Claude reasoning</span>
+          <span class="tech-pill">Product catalog seed</span>
+        </div>
+      </div>
+
+      <div class="arch-block">
+        <div class="arch-block-icon">✨</div>
+        <div class="arch-block-title">Concept Generator</div>
+        <div class="arch-block-desc">Takes top 5–8 gaps and generates fully-formed product briefs. Every claim must cite a data point from the extracted signals. Outputs 10 concepts as structured JSON.</div>
+        <div class="arch-block-tech">
+          <span class="tech-pill blue">Claude claude-sonnet-4-6</span>
+          <span class="tech-pill blue">Structured prompt</span>
+        </div>
+      </div>
+
+      <div class="arch-block">
+        <div class="arch-block-icon">📊</div>
+        <div class="arch-block-title">Scoring Engine</div>
+        <div class="arch-block-desc">Ranks concepts on market size signal (mention frequency × search volume), competition intensity, and novelty score. Produces a final 0–100 composite score.</div>
+        <div class="arch-block-tech">
+          <span class="tech-pill">Python scoring logic</span>
+          <span class="tech-pill">Weighted formula</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- COL 3: PRESENTATION -->
+    <div class="arch-col">
+      <div class="arch-col-header">Layer 3 — Presentation</div>
+
+      <div class="arch-block">
+        <div class="arch-block-icon">⚡</div>
+        <div class="arch-block-title">FastAPI Backend</div>
+        <div class="arch-block-desc">Handles scraping orchestration, pipeline execution, Claude API calls, and serves concept JSON to the frontend. Async job queue ensures the UI never hangs.</div>
+        <div class="arch-block-tech">
+          <span class="tech-pill green">FastAPI</span>
+          <span class="tech-pill green">Python 3.11</span>
+          <span class="tech-pill green">Upstash Redis</span>
+          <span class="tech-pill green">Railway</span>
+        </div>
+      </div>
+
+      <div class="arch-block">
+        <div class="arch-block-icon">🎨</div>
+        <div class="arch-block-title">React Frontend</div>
+        <div class="arch-block-desc">Clean, fast dashboard built in React + Tailwind. Category selector, progress tracker, concept card grid, full brief modal, and PDF export button.</div>
+        <div class="arch-block-tech">
+          <span class="tech-pill red">React 18</span>
+          <span class="tech-pill red">Tailwind CSS</span>
+          <span class="tech-pill red">Vercel</span>
+        </div>
+      </div>
+
+      <div class="arch-block">
+        <div class="arch-block-icon">🗄️</div>
+        <div class="arch-block-title">Database & Cache</div>
+        <div class="arch-block-desc">Supabase stores all generated concepts, scraped data cache (TTL: 24hrs), and concept history. Redis queues async scraping jobs.</div>
+        <div class="arch-block-tech">
+          <span class="tech-pill">Supabase</span>
+          <span class="tech-pill">PostgreSQL</span>
+          <span class="tech-pill">Upstash Redis</span>
+        </div>
+      </div>
+
+      <div class="arch-block">
+        <div class="arch-block-icon">📄</div>
+        <div class="arch-block-title">PDF Export</div>
+        <div class="arch-block-desc">One-click export of any concept brief as a branded PDF. Formatted for internal sharing, strategy decks, and R&D briefings.</div>
+        <div class="arch-block-tech">
+          <span class="tech-pill">WeasyPrint</span>
+          <span class="tech-pill">Jinja2 template</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =================== PANEL 3: OUTPUT FORMAT =================== -->
+<div class="panel" id="panel-output">
+
+  <div class="journey-intro">
+    <p>Every concept is a <em>complete product brief</em> — not a list of keywords. Here's what two sample outputs look like across different categories.</p>
+  </div>
+
+  <div class="concept-demo">
+
+    <!-- CARD 1: HAIRCARE -->
+    <div class="concept-card-full highlighted">
+      <div class="card-header-stripe stripe-hair"></div>
+      <div class="card-body">
+        <div class="card-category">Haircare · Concept #1 · Score 87/100</div>
+        <div class="card-product-name">ScalpSync <em>Probiotic</em> Serum</div>
+        <div class="card-tagline">A lightweight scalp microbiome serum that addresses the itch-and-flake cycle without harsh antifungals.</div>
+
+        <div class="card-specs">
+          <div class="spec-block">
+            <div class="spec-label">Format</div>
+            <div class="spec-value">Dropper Serum</div>
+          </div>
+          <div class="spec-block">
+            <div class="spec-label">Price Point</div>
+            <div class="spec-value">₹499</div>
+          </div>
+          <div class="spec-block">
+            <div class="spec-label">Target Consumer</div>
+            <div class="spec-value">Women 22–35, oily scalp</div>
+          </div>
+          <div class="spec-block">
+            <div class="spec-label">Category Gap</div>
+            <div class="spec-value">No probiotic scalp product in mid-market</div>
+          </div>
+        </div>
+
+        <div class="spec-label" style="margin-bottom:8px;">Key Ingredients</div>
+        <div class="card-ingredients">
+          <span class="ingredient-tag">Lactobacillus ferment</span>
+          <span class="ingredient-tag">Niacinamide 2%</span>
+          <span class="ingredient-tag">Salicylic acid 0.5%</span>
+          <span class="ingredient-tag">Zinc PCA</span>
+          <span class="ingredient-tag">Bakuchiol</span>
+        </div>
+
+        <div class="card-evidence">
+          <div class="evidence-label">Consumer Evidence</div>
+          <div class="evidence-item"><span class="evidence-icon">📦</span>"Used 4 different anti-dandruff shampoos, none fix the root problem, scalp is still itchy 2 days after wash" — Amazon, 2★</div>
+          <div class="evidence-item"><span class="evidence-icon">💬</span>"Anyone found something for oily scalp that doesn't dry it out completely? The harsh ones ruin my hair" — r/IndianHairLossRecovery</div>
+          <div class="evidence-item"><span class="evidence-icon">📈</span>"scalp probiotic serum india" — +340% search growth (12mo, Google Trends)</div>
+        </div>
+
+        <div class="score-row">
+          <div class="score-big">87</div>
+          <div class="score-breakdown">
+            <div class="score-bar-row">
+              <div class="score-bar-label">Market Signal</div>
+              <div class="score-bar-track"><div class="score-bar-fill" style="width:92%"></div></div>
+              <div class="score-bar-num">92</div>
+            </div>
+            <div class="score-bar-row">
+              <div class="score-bar-label">Low Competition</div>
+              <div class="score-bar-track"><div class="score-bar-fill" style="width:88%"></div></div>
+              <div class="score-bar-num">88</div>
+            </div>
+            <div class="score-bar-row">
+              <div class="score-bar-label">Novelty</div>
+              <div class="score-bar-track"><div class="score-bar-fill" style="width:80%"></div></div>
+              <div class="score-bar-num">80</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CARD 2: SUPPLEMENTS -->
+    <div class="concept-card-full">
+      <div class="card-header-stripe stripe-wellness"></div>
+      <div class="card-body">
+        <div class="card-category">Supplements · Concept #3 · Score 79/100</div>
+        <div class="card-product-name">NightReset <em>Ashwagandha</em> Gummy</div>
+        <div class="card-tagline">An evening gummy combining adaptogen stress-relief with melatonin-free sleep support, positioned for young professionals.</div>
+
+        <div class="card-specs">
+          <div class="spec-block">
+            <div class="spec-label">Format</div>
+            <div class="spec-value">Gummy (30-count)</div>
+          </div>
+          <div class="spec-block">
+            <div class="spec-label">Price Point</div>
+            <div class="spec-value">₹599</div>
+          </div>
+          <div class="spec-block">
+            <div class="spec-label">Target Consumer</div>
+            <div class="spec-value">Urban professionals 25–35</div>
+          </div>
+          <div class="spec-block">
+            <div class="spec-label">Category Gap</div>
+            <div class="spec-value">No stress+sleep gummy in India mid-market</div>
+          </div>
+        </div>
+
+        <div class="spec-label" style="margin-bottom:8px;">Key Ingredients</div>
+        <div class="card-ingredients">
+          <span class="ingredient-tag" style="background:var(--indigo-pale);color:var(--indigo);">Ashwagandha KSM-66</span>
+          <span class="ingredient-tag" style="background:var(--indigo-pale);color:var(--indigo);">L-Theanine</span>
+          <span class="ingredient-tag" style="background:var(--indigo-pale);color:var(--indigo);">Magnesium glycinate</span>
+          <span class="ingredient-tag" style="background:var(--indigo-pale);color:var(--indigo);">Chamomile extract</span>
+        </div>
+
+        <div class="card-evidence">
+          <div class="evidence-label">Consumer Evidence</div>
+          <div class="evidence-item"><span class="evidence-icon">📦</span>"Tried melatonin gummies, makes me groggy next morning. Need something that helps me sleep without knockout effect" — Flipkart, 3★</div>
+          <div class="evidence-item"><span class="evidence-icon">💬</span>"Anyone using ashwagandha for anxiety AND sleep? Finding the right dosage is so confusing" — r/Ayurveda</div>
+          <div class="evidence-item"><span class="evidence-icon">📈</span>"ashwagandha sleep gummy" — +218% search growth (12mo, Google Trends)</div>
+        </div>
+
+        <div class="score-row">
+          <div class="score-big">79</div>
+          <div class="score-breakdown">
+            <div class="score-bar-row">
+              <div class="score-bar-label">Market Signal</div>
+              <div class="score-bar-track"><div class="score-bar-fill" style="width:82%;background:var(--indigo)"></div></div>
+              <div class="score-bar-num">82</div>
+            </div>
+            <div class="score-bar-row">
+              <div class="score-bar-label">Low Competition</div>
+              <div class="score-bar-track"><div class="score-bar-fill" style="width:75%;background:var(--indigo)"></div></div>
+              <div class="score-bar-num">75</div>
+            </div>
+            <div class="score-bar-row">
+              <div class="score-bar-label">Novelty</div>
+              <div class="score-bar-track"><div class="score-bar-fill" style="width:80%;background:var(--indigo)"></div></div>
+              <div class="score-bar-num">80</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div style="background:var(--ink);border-radius:12px;padding:32px 36px;margin-top:8px;">
+    <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:10px;letter-spacing:0.2em;text-transform:uppercase;color:rgba(255,255,255,0.4);margin-bottom:16px;">Every Concept Brief Contains</div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:20px;">
+      <div style="color:rgba(255,255,255,0.8);font-size:12px;line-height:1.8;">
+        <div style="color:var(--amber);font-family:'Syne',sans-serif;font-weight:700;font-size:11px;letter-spacing:0.1em;margin-bottom:6px;">PRODUCT</div>
+        Name<br>Format<br>Tagline<br>Competitive positioning
+      </div>
+      <div style="color:rgba(255,255,255,0.8);font-size:12px;line-height:1.8;">
+        <div style="color:var(--amber);font-family:'Syne',sans-serif;font-weight:700;font-size:11px;letter-spacing:0.1em;margin-bottom:6px;">FORMULATION</div>
+        Key ingredients<br>Formulation direction<br>Format rationale
+      </div>
+      <div style="color:rgba(255,255,255,0.8);font-size:12px;line-height:1.8;">
+        <div style="color:var(--amber);font-family:'Syne',sans-serif;font-weight:700;font-size:11px;letter-spacing:0.1em;margin-bottom:6px;">EVIDENCE</div>
+        Cited review verbatims<br>Reddit post references<br>Search trend data
+      </div>
+      <div style="color:rgba(255,255,255,0.8);font-size:12px;line-height:1.8;">
+        <div style="color:var(--amber);font-family:'Syne',sans-serif;font-weight:700;font-size:11px;letter-spacing:0.1em;margin-bottom:6px;">SCORE</div>
+        Market size signal<br>Competition intensity<br>Novelty score<br>Composite 0–100
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =================== PANEL 4: BUILD PLAN =================== -->
+<div class="panel" id="panel-build">
+
+  <div class="journey-intro">
+    <p>From zero to <em>live URL in 48 hours.</em> Three phases: working demo, live data, and polish.</p>
+  </div>
+
+  <div class="build-timeline">
+
+    <div class="phase">
+      <div class="phase-meta">
+        <div class="phase-num">1</div>
+        <div class="phase-timeline">Hours 0–24</div>
+        <span class="phase-status status-now">Build Now</span>
+      </div>
+      <div>
+        <div class="phase-title">Working Demo — Live URL</div>
+        <div class="phase-desc">Build the full pipeline using seed data. The app is fully functional and deployed. Every screen works. Claude generates real product concepts. The demo never breaks because we control the input data.</div>
+        <div class="phase-tasks">
+          <div class="task"><div class="task-check">✓</div>FastAPI backend scaffolded + deployed on Railway</div>
+          <div class="task"><div class="task-check">✓</div>React frontend deployed on Vercel</div>
+          <div class="task"><div class="task-check">✓</div>Seed dataset (300+ reviews, 50+ Reddit posts)</div>
+          <div class="task"><div class="task-check">✓</div>Claude NLP extraction pipeline</div>
+          <div class="task"><div class="task-check">✓</div>Gap analyser + concept generator prompts</div>
+          <div class="task"><div class="task-check">✓</div>Scoring engine (Python)</div>
+          <div class="task"><div class="task-check">✓</div>Concept card UI + full brief modal</div>
+          <div class="task"><div class="task-check">✓</div>Live progress tracker UI</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="phase-meta">
+        <div class="phase-num">2</div>
+        <div class="phase-timeline">Hours 24–48</div>
+        <span class="phase-status status-soon">Live Data</span>
+      </div>
+      <div>
+        <div class="phase-title">Real Data Integration</div>
+        <div class="phase-desc">Plug in live scrapers and APIs. Now every generation uses real current data from Amazon, Reddit, and Google Trends. Results change as the market changes.</div>
+        <div class="phase-tasks">
+          <div class="task"><div class="task-check" style="opacity:0.3"></div>Apify Amazon/Nykaa scraper integration</div>
+          <div class="task"><div class="task-check" style="opacity:0.3"></div>PRAW Reddit API integration</div>
+          <div class="task"><div class="task-check" style="opacity:0.3"></div>pytrends Google Trends integration</div>
+          <div class="task"><div class="task-check" style="opacity:0.3"></div>Supabase cache layer (24hr TTL)</div>
+          <div class="task"><div class="task-check" style="opacity:0.3"></div>Async job queue (Upstash Redis)</div>
+          <div class="task"><div class="task-check" style="opacity:0.3"></div>PDF export (WeasyPrint)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="phase-meta">
+        <div class="phase-num">3</div>
+        <div class="phase-timeline">Week 2</div>
+        <span class="phase-status status-later">Polish</span>
+      </div>
+      <div>
+        <div class="phase-title">Product Polish & Scale</div>
+        <div class="phase-desc">User accounts, concept history, brand capability filters, and the ability to compare concepts side by side. This is the version that becomes a product teams use every week.</div>
+        <div class="phase-tasks">
+          <div class="task"><div class="task-check" style="opacity:0.3"></div>User auth (Supabase Auth)</div>
+          <div class="task"><div class="task-check" style="opacity:0.3"></div>Concept history & saved briefs</div>
+          <div class="task"><div class="task-check" style="opacity:0.3"></div>Side-by-side concept comparison</div>
+          <div class="task"><div class="task-check" style="opacity:0.3"></div>Brand capability input filter</div>
+          <div class="task"><div class="task-check" style="opacity:0.3"></div>Email brief delivery</div>
+          <div class="task"><div class="task-check" style="opacity:0.3"></div>Nykaa + Flipkart review scrapers</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- TECH STACK SUMMARY -->
+  <div style="background:var(--ink);border-radius:12px;padding:32px 36px;">
+    <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:10px;letter-spacing:0.2em;text-transform:uppercase;color:rgba(255,255,255,0.4);margin-bottom:20px;">Complete Tech Stack</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:24px;">
+      <div>
+        <div style="color:var(--amber);font-family:'Syne',sans-serif;font-weight:700;font-size:10px;letter-spacing:0.15em;margin-bottom:10px;">FRONTEND</div>
+        <div style="color:rgba(255,255,255,0.7);font-size:12px;line-height:2;font-family:'DM Mono',monospace;">
+          React 18<br>Tailwind CSS<br>shadcn/ui<br>Vercel (deploy)
+        </div>
+      </div>
+      <div>
+        <div style="color:var(--amber);font-family:'Syne',sans-serif;font-weight:700;font-size:10px;letter-spacing:0.15em;margin-bottom:10px;">BACKEND</div>
+        <div style="color:rgba(255,255,255,0.7);font-size:12px;line-height:2;font-family:'DM Mono',monospace;">
+          FastAPI (Python)<br>Claude claude-sonnet-4-6 API<br>PRAW · pytrends<br>Railway (deploy)
+        </div>
+      </div>
+      <div>
+        <div style="color:var(--amber);font-family:'Syne',sans-serif;font-weight:700;font-size:10px;letter-spacing:0.15em;margin-bottom:10px;">DATA & INFRA</div>
+        <div style="color:rgba(255,255,255,0.7);font-size:12px;line-height:2;font-family:'DM Mono',monospace;">
+          Supabase (Postgres)<br>Upstash Redis<br>Apify (scraping)<br>WeasyPrint (PDF)
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- BOTTOM CTA -->
+<div class="bottom-cta">
+  <p>Ready to build? <strong>Start with Phase 1 → Working demo in 24hrs.</strong></p>
+  <button class="cta-btn" onclick="showPanel('build')">View Build Plan →</button>
+</div>
+
+<script>
+  function showPanel(name) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('panel-' + name).classList.add('active');
+    const tabs = ['journey','architecture','output','build'];
+    const idx = tabs.indexOf(name);
+    document.querySelectorAll('.tab')[idx].classList.add('active');
+  }
+
+  // Intersection Observer for journey steps
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const delay = parseInt(entry.target.dataset.delay || 0);
+        setTimeout(() => entry.target.classList.add('visible'), delay);
+      }
+    });
+  }, { threshold: 0.15 });
+
+  document.querySelectorAll('.journey-step').forEach(step => observer.observe(step));
+
+  // Animate score bars when output panel opens
+  function animateScoreBars() {
+    document.querySelectorAll('.score-bar-fill').forEach(bar => {
+      const w = bar.style.width;
+      bar.style.width = '0';
+      setTimeout(() => { bar.style.width = w; }, 100);
+    });
+  }
+
+  document.querySelectorAll('.tab').forEach((tab, i) => {
+    tab.addEventListener('click', () => {
+      if (i === 2) setTimeout(animateScoreBars, 200);
+    });
+  });
+</script>
+
+</body>
+</html>
